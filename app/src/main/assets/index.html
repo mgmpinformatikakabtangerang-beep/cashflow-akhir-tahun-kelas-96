@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Cash Flow Akhir Tahun Kelas 9.6</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f1f5f9; color: #0f172a; -webkit-tap-highlight-color: transparent; }
+    .tab-active { background: #2563eb; color: #ffffff; }
+    .card { background: #ffffff; border-radius: 0.875rem; box-shadow: 0 1px 3px rgba(0,0,0,0.08); border: 1px solid #e2e8f0; }
+  </style>
+</head>
+<body class="pb-16">
+  <!-- Header -->
+  <header class="bg-blue-700 text-white sticky top-0 z-30 shadow-md">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h1 class="text-lg font-bold leading-tight">Cash Flow Akhir Tahun Kelas 9.6</h1>
+        <p class="text-xs text-blue-100">Kegiatan Akhir Tahun • Mode Android Offline/Lokal</p>
+      </div>
+      <div class="flex flex-wrap gap-1.5">
+        <button onclick="exportExcel()" class="bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Excel 3 Sheet</button>
+        <button onclick="backupJSON()" class="bg-blue-500 hover:bg-blue-400 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Backup</button>
+        <label class="bg-blue-500 hover:bg-blue-400 text-white text-xs font-semibold px-3 py-1.5 rounded-lg cursor-pointer">
+          Restore
+          <input type="file" accept=".json" class="hidden" onchange="restoreJSON(event)" />
+        </label>
+        <button onclick="confirmReset()" class="bg-rose-500 hover:bg-rose-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Reset</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-3 py-4 space-y-4">
+    <!-- Dashboard 6 Kartu -->
+    <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5" id="dashboard-cards"></section>
+
+    <!-- Panel Saldo di Pemegang Uang Saat Ini -->
+    <section class="card p-3.5">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="text-sm font-bold text-slate-800">Saldo di Pemegang Uang Saat Ini</h2>
+        <span class="text-xs text-slate-500" id="holder-count">0 pemegang</span>
+      </div>
+      <div id="holder-balances" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2"></div>
+    </section>
+
+    <!-- Tabs -->
+    <nav class="flex gap-1.5 bg-white p-1.5 rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+      <button onclick="switchTab('siswa')" id="tab-siswa" class="tab-active flex-1 whitespace-nowrap text-xs sm:text-sm font-semibold py-2 px-3 rounded-lg">Data Pembayaran</button>
+      <button onclick="switchTab('pengeluaran')" id="tab-pengeluaran" class="flex-1 whitespace-nowrap text-xs sm:text-sm font-semibold py-2 px-3 rounded-lg text-slate-600 hover:bg-slate-100">Pengeluaran</button>
+      <button onclick="switchTab('rekap')" id="tab-rekap" class="flex-1 whitespace-nowrap text-xs sm:text-sm font-semibold py-2 px-3 rounded-lg text-slate-600 hover:bg-slate-100">Rekap Penerima</button>
+    </nav>
+
+    <!-- Tab 1: Data Pembayaran Siswa -->
+    <section id="view-siswa" class="space-y-3">
+      <div class="card p-3 flex flex-wrap gap-2 items-center justify-between">
+        <input id="search-siswa" type="text" oninput="renderStudents()" placeholder="Cari nama / NISN..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm flex-1 min-w-[160px]" />
+        <select id="filter-status" onchange="renderStudents()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm">
+          <option value="all">Semua Status</option>
+          <option value="lunas">Lunas</option>
+          <option value="belum">Belum Lunas</option>
+        </select>
+        <button onclick="exportCSVStudents()" class="bg-slate-700 text-white text-xs font-semibold px-3 py-2 rounded-lg">CSV Siswa</button>
+      </div>
+      <div id="students-list" class="space-y-2"></div>
+    </section>
+
+    <!-- Tab 2: Pengeluaran -->
+    <section id="view-pengeluaran" class="hidden space-y-3">
+      <div class="card p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-slate-800" id="exp-form-title">Tambah Pengeluaran</h2>
+          <button onclick="resetExpenseForm()" id="btn-cancel-exp" class="hidden text-xs text-rose-600 font-semibold">Batal Edit</button>
+        </div>
+        <form onsubmit="saveExpense(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          <input type="hidden" id="exp-id" />
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Tanggal</label>
+            <input type="date" id="exp-date" required class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Keterangan Pengeluaran</label>
+            <input type="text" id="exp-desc" required placeholder="Contoh: DP Bus / Konsumsi" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Kategori</label>
+            <select id="exp-cat" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm">
+              <option>Transportasi</option>
+              <option>Konsumsi</option>
+              <option>Perlengkapan</option>
+              <option>Tiket / Lokasi</option>
+              <option>Dokumentasi</option>
+              <option>Lain-lain</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Nominal (Rp — bebas bulat/ganjil)</label>
+            <input type="number" id="exp-amount" required min="1" step="1" placeholder="Contoh: 123456" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Diambil dari Dana / Penerima Uang</label>
+            <input list="holders-datalist" id="exp-holder" required placeholder="Nama pemegang uang" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm" />
+            <datalist id="holders-datalist"></datalist>
+          </div>
+          <div class="flex items-end">
+            <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm py-2 rounded-lg">Simpan Pengeluaran</button>
+          </div>
+        </form>
+      </div>
+      <div class="card p-3 flex flex-wrap gap-2 items-center justify-between">
+        <input id="search-exp" type="text" oninput="renderExpenses()" placeholder="Cari pengeluaran..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm flex-1 min-w-[150px]" />
+        <button onclick="exportCSVExpenses()" class="bg-slate-700 text-white text-xs font-semibold px-3 py-2 rounded-lg">CSV Pengeluaran</button>
+      </div>
+      <div id="expenses-list" class="space-y-2"></div>
+    </section>
+
+    <!-- Tab 3: Rekap Per Penerima -->
+    <section id="view-rekap" class="hidden space-y-3">
+      <div id="rekap-list" class="space-y-2.5"></div>
+    </section>
+  </main>
+
+  <!-- Modal Edit Siswa -->
+  <div id="modal-siswa" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-3 z-50">
+    <div class="bg-white rounded-xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-4 space-y-3">
+      <div class="flex justify-between items-center border-b pb-2">
+        <div>
+          <h3 class="font-bold text-slate-800" id="m-nama">Edit Pembayaran</h3>
+          <p class="text-xs text-slate-500" id="m-meta"></p>
+        </div>
+        <button onclick="closeStudentModal()" class="text-slate-500 hover:text-slate-800 font-bold text-lg px-2">&times;</button>
+      </div>
+      <form onsubmit="saveStudentEdit(event)" class="space-y-2.5">
+        <input type="hidden" id="m-no" />
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600">DP (Rp)</label>
+            <input type="number" step="1" min="0" id="m-dp" class="w-full border rounded-lg px-2.5 py-1.5 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600">Penerima DP</label>
+            <input list="holders-datalist" type="text" id="m-dp-p" placeholder="Nama penerima" class="w-full border rounded-lg px-2.5 py-1.5 text-sm" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600">Angsuran 1 (Rp)</label>
+            <input type="number" step="1" min="0" id="m-a1" class="w-full border rounded-lg px-2.5 py-1.5 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600">Penerima Angsuran 1</label>
+            <input list="holders-datalist" type="text" id="m-a1-p" placeholder="Nama penerima" class="w-full border rounded-lg px-2.5 py-1.5 text-sm" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600">Angsuran 2 (Rp)</label>
+            <input type="number" step="1" min="0" id="m-a2" class="w-full border rounded-lg px-2.5 py-1.5 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600">Penerima Angsuran 2</label>
+            <input list="holders-datalist" type="text" id="m-a2-p" placeholder="Nama penerima" class="w-full border rounded-lg px-2.5 py-1.5 text-sm" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600">Angsuran 3 (Rp)</label>
+            <input type="number" step="1" min="0" id="m-a3" class="w-full border rounded-lg px-2.5 py-1.5 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600">Penerima Angsuran 3</label>
+            <input list="holders-datalist" type="text" id="m-a3-p" placeholder="Nama penerima" class="w-full border rounded-lg px-2.5 py-1.5 text-sm" />
+          </div>
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button type="button" onclick="closeStudentModal()" class="flex-1 bg-slate-200 text-slate-700 font-semibold py-2 rounded-lg text-sm">Batal</button>
+          <button type="submit" class="flex-1 bg-blue-600 text-white font-semibold py-2 rounded-lg text-sm">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs font-semibold px-4 py-2 rounded-full shadow-lg hidden z-50"></div>
+
+  <script>
+    const TARGET_PER_SISWA = 655000;
+    const INITIAL_STUDENTS = [{"no": 1, "nisn": "23247322", "nis": "0104599186", "nama": "WILDA AULIA", "jk": "P", "dp": 350000, "dpPenerima": "", "angsuran1": 0, "angsuran1Penerima": "", "angsuran2": 0, "angsuran2Penerima": "", "angsuran3": 0, "angsuran3Penerima": ""}, {"no": 2, "nisn": "23247323", "nis": "0109952599", "nama": "ALIYA KUSUMA WARDHANI", "jk": "P", "dp": 655000, "dpPenerima": "", "angsuran1": 0, "angsuran1Penerima": "", "angsuran2": 0, "angsuran2Penerima": "", "angsuran3": 0, "angsuran3Penerima": ""}, {"no": 3, "nisn": "23247324", "nis": "0119475893", "nama": "ANITA SUKMANUDIN", "jk": "P", "dp": 350000, "dpPenerima": "", "angsuran1": 305000, "angsuran1Penerima": "", "angsuran2": 0, "angsuran2Penerima": "", "angsuran3": 0, "angsuran3Penerima": ""}, {"no": 4, "nisn": "23247325", "nis": "0119146535", "nama": "ARKANA TYAGA ABIMANYU", "jk": "L", "dp": 300000, "dpPenerima": "", "angsuran1": 0, "angsuran1Penerima": "", "angsuran2": 0, "angsuran2Penerima": "", "angsuran3": 0, "angsuran3Penerima": ""}, {"no": 5, "nisn": "23247326", "nis": "0102484270", "nama": "AULIA AZZAHRA", "jk": "P", "dp": 100000, "dpPenerima": "", "angsuran1": 0, "angsuran1Penerima": "", "angsuran2": 0, "angsuran2Penerima": "", "angsuran3": 0, "angsuran3Penerima": ""}, {"no": 6, "nisn": "23247327", "nis": "0118310788", "nama": "AZELIA SUCI MAHARANI", "jk": "P", "dp": 655000, "dpPenerima": "", "angsuran1": 0, "angsuran1Penerima": "", "angsuran2": 0, "angsuran2Penerima": "", "angsuran3": 0, "angsuran3Penerima": ""}, {"no": 7, "nisn": "23247328", "nis": "0101078106", "nama": "AZRINA PUTRI MAHARANI", "jk": "P", "dp": 300000, "dpPenerima": "", "angsuran1": 355000, "angsuran1Penerima": "", "angsuran2": 0, "angsuran2Penerima": "", "angsuran3": 0, "angsuran3Penerima": ""}, {"no": 8, "nisn": "23247329", "nis": "0102208933", "nama": "DAFFA ARIA PRAMUDYA GHOSSAN", "jk": "L", "dp": 300000, "dpPenerima": "", "angsuran1": 355000, "angsuran1Penerima": "", "angsuran2": 0, "angsuran2Penerima": "", "angsuran3": 0, "angsuran3Penerima": ""}, {"no": 9, "nisn": "23247330", "nis": "0115044673", "nama": "FADHIL ASCHAL SUPRIHAR", "jk": "L", "dp": 350000, "dpPenerima": "", "angsuran1": 305000, "angsuran1Penerima": "", "angsuran2": 0, "angsuran2Penerima": "", "angsuran3": 0, "angsuran3Penerima": ""}, {"no": 10, "nisn": "23247331", "nis": "0109799200", "nama": "GADISANJANNI SUKMAJAYA", "jk": "P", "dp": 655000, "dpPenerima": "", "angsuran1": 0, "angsuran1Penerima": "", "angsuran2": 0, "angsuran2Penerima": "", "angsuran3": 0, "angsuran3Penerima": ""}, {"no": 11, "nisn": "23247332", "nis": "0119502593", "nama": "GIOVAN ARRIZIQ", "jk": "L", "dp": 300000, "dpPenerima": "", "angsuran1": 355000, "angsuran1Penerima": "", "angsuran2": 0, "angsuran2Penerima": "", "angsuran3": 0, "angsuran3Penerima": ""}, {"no": 12, "nisn": "23247333", "nis": "0103314782", "nama": "INTAN NUR'AENI", "jk": "P", "dp": 300000, "dpPenerima": "", "angsuran1": 355000, "angsuran1Penerima": "", "angsuran2": 0, "angsuran2Penerima": "", "angsuran3": 0, "angsuran3Penerima": ""}, {"no": 13, "nisn": "23247334", "nis": "0116488045", "nama": "KARUNIA", "jk": "P", "dp": 300000, "dpPenerima": "", "angsuran1": 0, "angsuran1Penerima": "", "angsuran2": 0, "angsuran2Penerima": "", "angsuran3": 0, "angsuran3Penerima": ""}, {"no": 14, "nisn": "23247335", "nis": "0101703831", "nama": "KEANU ARTHUR NUGRAHA", "jk": "L", "dp": 300000, "dpPenerima": "", "angsuran1": 0, "angsuran1Penerima": "", "angsuran2": 0, "angsuran2Penerima": "", "angsuran3": 0, "angsuran3Penerima": ""}, {"no": 15, "nisn": "23247337", "nis": "0107599330", "nama": "MIFTAH AMALIA NAHYA", "jk": "P", "dp": 655000, "dpPenerima": "", "angsuran1": 0, "angsuran1Penerima": "", "angsuran2": 0, "angsuran2Penerima": "", "angsuran3": 0, "angsuran3Penerima": ""}, {"no": 16, "nisn": "23247338", "nis": "0114137464", "nama": "MOHAMAD DIRGA SAPUTRA", "jk": "L", "dp": 350000, "dpPenerima": "", "angsuran1": 305000, "angsuran1Penerima": "", "angsuran2": 0, "angsuran2Penerima": "", "angsuran3": 0, "angsuran3Penerima": ""}, {"no": 17, "nisn": "23247339", "nis": "0105303911", "nama": "MUHAMAD DIKA MAULANA KURNIA", "jk": "L", "dp": 300000, "dpPenerima": "", "angsuran1": 0, "angsuran1Penerima": "", "angsuran2": 0, "angsuran2Penerima": "", "angsuran3": 0, "angsuran3Penerima": ""}, {"no": 18, "nisn": "23247340", "nis": "0112420487", "nama": "MUHAMAD REZKI ALIANSA", "jk": "L", "dp": 300000, "dpPenerima": "", "angsuran1": 0, "angsuran1Penerima": "", "angsuran2": 0, "angsuran2Penerima": "", "angsuran3": 0, "angsuran3Penerima": ""}, {"no": 19, "nisn": "23247341", "nis": "0101605703", "nama": "MUHAMMAD AFRI ZANDIKO", "jk": "L", "dp": 300000, "dpPenerima": "", "angsuran1": 0, "angsuran1Penerima": "", "angsuran2": 0, "angsuran2Penerima": "", "angsuran3": 0, "angsuran3Penerima": ""}, {"no": 20, "nisn": "23247342", "nis": "0104269939", "nama": "MUHAMMAD DAVIN DZAKWAN", "jk": "L", "dp": 100000, "dpPenerima": "", "angsuran1": 555000, "angsuran1Penerima": "", "angsuran2": 0, "angsuran2Penerima": "", "angsuran3": 0, "angsuran3Penerima": ""}, {"no": 21, "nisn": "23247344", "nis": "0107048105", "nama": "MUHAMMAD RAFFA HERDIAN A", "jk": "L", "dp": 0, "dpPenerima": "", "angsuran1": 0, "angsuran1Penerima": "", "angsuran2": 0, "angsuran2Penerima": "", "angsuran3": 0, "angsuran3Penerima": ""}, {"no": 22, "nisn": "23247345", "nis": "0101579036", "nama": "MUHAMMAD ZHAKY RAMADHAN", "jk": "L", "dp": 655000, "dpPenerima": "", "angsuran1": 0, "angsuran1Penerima": "", "angsuran2": 0, "angsuran2Penerima": "", "angsuran3": 0, "angsuran3Penerima": ""}, {"no": 23, "nisn": "23247346", "nis": "0116666673", "nama": "NAJWA RAMADHANI", "jk": "P", "dp": 200000, "dpPenerima": "", "angsuran1": 200000, "angsuran1Penerima": "", "angsuran2": 0, "angsuran2Penerima": "", "angsuran3": 0, "angsuran3Penerima": ""}, {"no": 24, "nisn": "23247348", "nis": "0113989329", "nama": "OKTAVIANTI", "jk": "P", "dp": 300000, "dpPenerima": "", "angsuran1": 0, "angsuran1Penerima": "", "angsuran2": 0, "angsuran2Penerima": "", "angsuran3": 0, "angsuran3Penerima": ""}, {"no": 25, "nisn": "23247349", "nis": "0106617512", "nama": "PAISAL", "jk": "L", "dp": 500000, "dpPenerima": "", "angsuran1": 155000, "angsuran1Penerima": "", "angsuran2": 0, "angsuran2Penerima": "", "angsuran3": 0, "angsuran3Penerima": ""}, {"no": 26, "nisn": "23247351", "nis": "0117796957", "nama": "RASYA ARDANA PUTRA", "jk": "L", "dp": 300000, "dpPenerima": "", "angsuran1": 0, "angsuran1Penerima": "", "angsuran2": 0, "angsuran2Penerima": "", "angsuran3": 0, "angsuran3Penerima": ""}, {"no": 27, "nisn": "23247352", "nis": "0102970177", "nama": "RIZKA AGUSTIN", "jk": "P", "dp": 350000, "dpPenerima": "", "angsuran1": 150000, "angsuran1Penerima": "", "angsuran2": 155000, "angsuran2Penerima": "", "angsuran3": 0, "angsuran3Penerima": ""}, {"no": 28, "nisn": "23247353", "nis": "3114420584", "nama": "RUIZ NADALEO ZIDANE JULIANOV", "jk": "L", "dp": 300000, "dpPenerima": "", "angsuran1": 0, "angsuran1Penerima": "", "angsuran2": 0, "angsuran2Penerima": "", "angsuran3": 0, "angsuran3Penerima": ""}, {"no": 29, "nisn": "23247354", "nis": "0112262354", "nama": "SABRINA SOFIA RISTIYANTI", "jk": "P", "dp": 655000, "dpPenerima": "", "angsuran1": 0, "angsuran1Penerima": "", "angsuran2": 0, "angsuran2Penerima": "", "angsuran3": 0, "angsuran3Penerima": ""}, {"no": 30, "nisn": "23247355", "nis": "0113788930", "nama": "SAFA ALIKA TIFANI", "jk": "P", "dp": 300000, "dpPenerima": "", "angsuran1": 0, "angsuran1Penerima": "", "angsuran2": 0, "angsuran2Penerima": "", "angsuran3": 0, "angsuran3Penerima": ""}, {"no": 31, "nisn": "23247356", "nis": "0118932738", "nama": "SANTI RAMADHANI", "jk": "P", "dp": 250000, "dpPenerima": "", "angsuran1": 150000, "angsuran1Penerima": "", "angsuran2": 255000, "angsuran2Penerima": "", "angsuran3": 0, "angsuran3Penerima": ""}, {"no": 32, "nisn": "23247357", "nis": "0108645034", "nama": "SASKIA ASYIFA AFRIYANI", "jk": "P", "dp": 400000, "dpPenerima": "", "angsuran1": 255000, "angsuran1Penerima": "", "angsuran2": 0, "angsuran2Penerima": "", "angsuran3": 0, "angsuran3Penerima": ""}, {"no": 33, "nisn": "23247358", "nis": "0116130470", "nama": "SERLLY MARLINA", "jk": "P", "dp": 400000, "dpPenerima": "", "angsuran1": 255000, "angsuran1Penerima": "", "angsuran2": 0, "angsuran2Penerima": "", "angsuran3": 0, "angsuran3Penerima": ""}, {"no": 34, "nisn": "23247359", "nis": "0109086089", "nama": "SYAFA NIRMALA DEWI", "jk": "P", "dp": 350000, "dpPenerima": "", "angsuran1": 305000, "angsuran1Penerima": "", "angsuran2": 0, "angsuran2Penerima": "", "angsuran3": 0, "angsuran3Penerima": ""}];
+
+    let students = [];
+    let expenses = [];
+
+    function loadData() {
+      const s = localStorage.getItem('p96_students');
+      const e = localStorage.getItem('p96_expenses');
+      students = s ? JSON.parse(s) : JSON.parse(JSON.stringify(INITIAL_STUDENTS));
+      expenses = e ? JSON.parse(e) : [];
+    }
+
+    function saveData() {
+      localStorage.setItem('p96_students', JSON.stringify(students));
+      localStorage.setItem('p96_expenses', JSON.stringify(expenses));
+    }
+
+    function fmt(n) {
+      return 'Rp ' + (Number(n) || 0).toLocaleString('id-ID');
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 2400);
+    }
+
+    function getStudentTotal(s) {
+      return (Number(s.dp)||0) + (Number(s.angsuran1)||0) + (Number(s.angsuran2)||0) + (Number(s.angsuran3)||0);
+    }
+
+    function getHoldersSummary() {
+      const map = {};
+      const ensure = (name) => {
+        const key = (name && name.trim()) ? name.trim() : 'Belum Diisi';
+        if (!map[key]) map[key] = { name: key, masuk: 0, keluar: 0, rincianMasuk: [], rincianKeluar: [] };
+        return map[key];
+      };
+      students.forEach(s => {
+        [['dp','dpPenerima','DP'],['angsuran1','angsuran1Penerima','Angsuran 1'],['angsuran2','angsuran2Penerima','Angsuran 2'],['angsuran3','angsuran3Penerima','Angsuran 3']].forEach(([k,pk,lbl]) => {
+          const amt = Number(s[k]) || 0;
+          if (amt > 0) {
+            const h = ensure(s[pk]);
+            h.masuk += amt;
+            h.rincianMasuk.push({ siswa: s.nama, tahap: lbl, jumlah: amt });
+          }
+        });
+      });
+      expenses.forEach(ex => {
+        const amt = Number(ex.amount) || 0;
+        const h = ensure(ex.holder);
+        h.keluar += amt;
+        h.rincianKeluar.push(ex);
+      });
+      return Object.values(map).sort((a,b) => (b.masuk - b.keluar) - (a.masuk - a.keluar));
+    }
+
+    function updateDatalist() {
+      const holders = getHoldersSummary().filter(h => h.name !== 'Belum Diisi');
+      const dl = document.getElementById('holders-datalist');
+      dl.innerHTML = holders.map(h => `<option value="${h.name}">${h.name} (Sisa: ${fmt(h.masuk - h.keluar)})</option>`).join('');
+    }
+
+    function renderAll() {
+      const totalTarget = students.length * TARGET_PER_SISWA;
+      const totalMasuk = students.reduce((acc, s) => acc + getStudentTotal(s), 0);
+      const totalKeluar = expenses.reduce((acc, e) => acc + (Number(e.amount)||0), 0);
+      const saldoAkhir = totalMasuk - totalKeluar;
+      const sisaTagihan = Math.max(0, totalTarget - totalMasuk);
+      const lunasCount = students.filter(s => getStudentTotal(s) >= TARGET_PER_SISWA).length;
+      const pct = totalTarget ? Math.round((totalMasuk / totalTarget) * 100) : 0;
+
+      document.getElementById('dashboard-cards').innerHTML = `
+        <div class="card p-3"><p class="text-[11px] text-slate-500 font-semibold">Total Target</p><p class="text-sm sm:text-base font-bold text-slate-800">${fmt(totalTarget)}</p></div>
+        <div class="card p-3"><p class="text-[11px] text-slate-500 font-semibold">Total Masuk (${pct}%)</p><p class="text-sm sm:text-base font-bold text-emerald-600">${fmt(totalMasuk)}</p></div>
+        <div class="card p-3"><p class="text-[11px] text-slate-500 font-semibold">Total Keluar</p><p class="text-sm sm:text-base font-bold text-rose-600">${fmt(totalKeluar)}</p></div>
+        <div class="card p-3"><p class="text-[11px] text-slate-500 font-semibold">Saldo Akhir</p><p class="text-sm sm:text-base font-bold text-blue-700">${fmt(saldoAkhir)}</p></div>
+        <div class="card p-3"><p class="text-[11px] text-slate-500 font-semibold">Sisa Tagihan</p><p class="text-sm sm:text-base font-bold text-amber-600">${fmt(sisaTagihan)}</p></div>
+        <div class="card p-3"><p class="text-[11px] text-slate-500 font-semibold">Siswa Lunas</p><p class="text-sm sm:text-base font-bold text-slate-800">${lunasCount} / ${students.length}</p></div>
+      `;
+
+      const holders = getHoldersSummary();
+      document.getElementById('holder-count').textContent = holders.length + ' pemegang';
+      document.getElementById('holder-balances').innerHTML = holders.map(h => {
+        const sisa = h.masuk - h.keluar;
+        const clr = sisa > 0 ? 'text-emerald-600' : (sisa < 0 ? 'text-rose-600' : 'text-slate-600');
+        return `<div class="border border-slate-200 rounded-lg p-2.5 bg-slate-50 flex justify-between items-center">
+          <div>
+            <p class="text-xs font-bold text-slate-800">${h.name}</p>
+            <p class="text-[10px] text-slate-500">Masuk: ${fmt(h.masuk)} • Keluar: ${fmt(h.keluar)}</p>
+          </div>
+          <p class="text-xs font-bold ${clr}">${fmt(sisa)}</p>
+        </div>`;
+      }).join('') || '<p class="text-xs text-slate-500">Belum ada data pemegang uang.</p>';
+
+      updateDatalist();
+      renderStudents();
+      renderExpenses();
+      renderRekap();
+    }
+
+    function renderStudents() {
+      const q = (document.getElementById('search-siswa').value || '').toLowerCase();
+      const st = document.getElementById('filter-status').value;
+      const filtered = students.filter(s => {
+        const matchQ = s.nama.toLowerCase().includes(q) || s.nisn.includes(q) || s.nis.includes(q);
+        const tot = getStudentTotal(s);
+        const isLunas = tot >= TARGET_PER_SISWA;
+        const matchS = st === 'all' || (st === 'lunas' && isLunas) || (st === 'belum' && !isLunas);
+        return matchQ && matchS;
+      });
+      document.getElementById('students-list').innerHTML = filtered.map(s => {
+        const tot = getStudentTotal(s);
+        const sisa = Math.max(0, TARGET_PER_SISWA - tot);
+        const lunas = sisa === 0;
+        const tags = [
+          s.dp > 0 ? `DP: ${fmt(s.dp)}${s.dpPenerima ? ' ('+s.dpPenerima+')' : ''}` : '',
+          s.angsuran1 > 0 ? `A1: ${fmt(s.angsuran1)}${s.angsuran1Penerima ? ' ('+s.angsuran1Penerima+')' : ''}` : '',
+          s.angsuran2 > 0 ? `A2: ${fmt(s.angsuran2)}${s.angsuran2Penerima ? ' ('+s.angsuran2Penerima+')' : ''}` : '',
+          s.angsuran3 > 0 ? `A3: ${fmt(s.angsuran3)}${s.angsuran3Penerima ? ' ('+s.angsuran3Penerima+')' : ''}` : '',
+        ].filter(Boolean).join(' • ');
+        return `<div class="card p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold text-slate-400">#${s.no}</span>
+              <span class="text-sm font-bold text-slate-800">${s.nama}</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${lunas ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${lunas ? 'Lunas' : 'Belum Lunas'}</span>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-0.5">${tags || 'Belum ada pembayaran'}</p>
+          </div>
+          <div class="flex items-center justify-between sm:justify-end gap-3">
+            <div class="text-right">
+              <p class="text-xs font-bold text-emerald-700">${fmt(tot)}</p>
+              <p class="text-[10px] text-slate-500">Sisa: ${fmt(sisa)}</p>
+            </div>
+            <button onclick="openStudentModal(${s.no})" class="bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold px-3 py-1.5 rounded-lg">Edit</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function openStudentModal(no) {
+      const s = students.find(x => x.no === no);
+      if (!s) return;
+      document.getElementById('m-no').value = s.no;
+      document.getElementById('m-nama').textContent = s.nama;
+      document.getElementById('m-meta').textContent = `NISN: ${s.nisn} • NIS: ${s.nis} • JK: ${s.jk}`;
+      document.getElementById('m-dp').value = s.dp || '';
+      document.getElementById('m-dp-p').value = s.dpPenerima || '';
+      document.getElementById('m-a1').value = s.angsuran1 || '';
+      document.getElementById('m-a1-p').value = s.angsuran1Penerima || '';
+      document.getElementById('m-a2').value = s.angsuran2 || '';
+      document.getElementById('m-a2-p').value = s.angsuran2Penerima || '';
+      document.getElementById('m-a3').value = s.angsuran3 || '';
+      document.getElementById('m-a3-p').value = s.angsuran3Penerima || '';
+      document.getElementById('modal-siswa').classList.remove('hidden');
+      document.getElementById('modal-siswa').classList.add('flex');
+    }
+
+    function closeStudentModal() {
+      document.getElementById('modal-siswa').classList.add('hidden');
+      document.getElementById('modal-siswa').classList.remove('flex');
+    }
+
+    function saveStudentEdit(e) {
+      e.preventDefault();
+      const no = Number(document.getElementById('m-no').value);
+      const s = students.find(x => x.no === no);
+      if (!s) return;
+      s.dp = Number(document.getElementById('m-dp').value) || 0;
+      s.dpPenerima = document.getElementById('m-dp-p').value.trim();
+      s.angsuran1 = Number(document.getElementById('m-a1').value) || 0;
+      s.angsuran1Penerima = document.getElementById('m-a1-p').value.trim();
+      s.angsuran2 = Number(document.getElementById('m-a2').value) || 0;
+      s.angsuran2Penerima = document.getElementById('m-a2-p').value.trim();
+      s.angsuran3 = Number(document.getElementById('m-a3').value) || 0;
+      s.angsuran3Penerima = document.getElementById('m-a3-p').value.trim();
+      saveData();
+      closeStudentModal();
+      renderAll();
+      showToast('Data pembayaran disimpan');
+    }
+
+    function saveExpense(e) {
+      e.preventDefault();
+      const id = document.getElementById('exp-id').value;
+      const item = {
+        id: id ? Number(id) : Date.now(),
+        date: document.getElementById('exp-date').value,
+        desc: document.getElementById('exp-desc').value.trim(),
+        category: document.getElementById('exp-cat').value,
+        amount: Number(document.getElementById('exp-amount').value) || 0,
+        holder: document.getElementById('exp-holder').value.trim()
+      };
+      if (id) {
+        const idx = expenses.findIndex(x => x.id === Number(id));
+        if (idx >= 0) expenses[idx] = item;
+      } else {
+        expenses.unshift(item);
+      }
+      saveData();
+      resetExpenseForm();
+      renderAll();
+      showToast('Pengeluaran disimpan');
+    }
+
+    function editExpense(id) {
+      const ex = expenses.find(x => x.id === id);
+      if (!ex) return;
+      document.getElementById('exp-id').value = ex.id;
+      document.getElementById('exp-date').value = ex.date;
+      document.getElementById('exp-desc').value = ex.desc;
+      document.getElementById('exp-cat').value = ex.category;
+      document.getElementById('exp-amount').value = ex.amount;
+      document.getElementById('exp-holder').value = ex.holder;
+      document.getElementById('exp-form-title').textContent = 'Edit Pengeluaran';
+      document.getElementById('btn-cancel-exp').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function deleteExpense(id) {
+      if (!confirm('Hapus pengeluaran ini?')) return;
+      expenses = expenses.filter(x => x.id !== id);
+      saveData();
+      renderAll();
+      showToast('Pengeluaran dihapus');
+    }
+
+    function resetExpenseForm() {
+      document.getElementById('exp-id').value = '';
+      document.getElementById('exp-desc').value = '';
+      document.getElementById('exp-amount').value = '';
+      document.getElementById('exp-holder').value = '';
+      document.getElementById('exp-date').value = new Date().toISOString().slice(0,10);
+      document.getElementById('exp-form-title').textContent = 'Tambah Pengeluaran';
+      document.getElementById('btn-cancel-exp').classList.add('hidden');
+    }
+
+    function renderExpenses() {
+      const q = (document.getElementById('search-exp').value || '').toLowerCase();
+      const filtered = expenses.filter(ex => ex.desc.toLowerCase().includes(q) || ex.holder.toLowerCase().includes(q) || ex.category.toLowerCase().includes(q));
+      document.getElementById('expenses-list').innerHTML = filtered.map(ex => `
+        <div class="card p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <p class="text-sm font-bold text-slate-800">${ex.desc}</p>
+            <p class="text-[11px] text-slate-500">${ex.date} • ${ex.category} • Dana dari: <b>${ex.holder}</b></p>
+          </div>
+          <div class="flex items-center justify-between sm:justify-end gap-2">
+            <span class="text-sm font-bold text-rose-600">${fmt(ex.amount)}</span>
+            <button onclick="editExpense(${ex.id})" class="bg-blue-50 text-blue-700 text-xs font-semibold px-2.5 py-1 rounded">Edit</button>
+            <button onclick="deleteExpense(${ex.id})" class="bg-rose-50 text-rose-700 text-xs font-semibold px-2.5 py-1 rounded">Hapus</button>
+          </div>
+        </div>
+      `).join('') || '<div class="card p-4 text-center text-xs text-slate-500">Belum ada pengeluaran tercatat.</div>';
+    }
+
+    function renderRekap() {
+      const holders = getHoldersSummary();
+      document.getElementById('rekap-list').innerHTML = holders.map((h, i) => `
+        <div class="card p-3.5 space-y-2">
+          <div class="flex flex-wrap justify-between items-center gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-slate-800">${h.name}</h3>
+              <p class="text-xs text-slate-500">Masuk: <b class="text-emerald-600">${fmt(h.masuk)}</b> • Keluar: <b class="text-rose-600">${fmt(h.keluar)}</b></p>
+            </div>
+            <div class="text-right">
+              <p class="text-xs text-slate-500">Sisa Saldo</p>
+              <p class="text-sm font-bold ${h.masuk - h.keluar >= 0 ? 'text-blue-700' : 'text-rose-600'}">${fmt(h.masuk - h.keluar)}</p>
+            </div>
+          </div>
+          <details class="text-xs bg-slate-50 rounded-lg p-2 border border-slate-200">
+            <summary class="cursor-pointer font-semibold text-slate-700">Lihat Rincian (${h.rincianMasuk.length} masuk, ${h.rincianKeluar.length} keluar)</summary>
+            <div class="mt-2 space-y-1">
+              ${h.rincianMasuk.map(r => `<div class="flex justify-between"><span>+ ${r.siswa} (${r.tahap})</span><span class="text-emerald-600 font-semibold">${fmt(r.jumlah)}</span></div>`).join('')}
+              ${h.rincianKeluar.map(r => `<div class="flex justify-between"><span>- ${r.desc} (${r.date})</span><span class="text-rose-600 font-semibold">${fmt(r.amount)}</span></div>`).join('')}
+            </div>
+          </details>
+        </div>
+      `).join('');
+    }
+
+    function switchTab(tab) {
+      ['siswa','pengeluaran','rekap'].forEach(t => {
+        document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById('tab-' + t);
+        if (t === tab) {
+          btn.classList.add('tab-active');
+          btn.classList.remove('text-slate-600');
+        } else {
+          btn.classList.remove('tab-active');
+          btn.classList.add('text-slate-600');
+        }
+      });
+    }
+
+    function downloadTextFile(filename, content, mime) {
+      if (window.AndroidBridge && window.AndroidBridge.saveBase64File) {
+        const b64 = btoa(unescape(encodeURIComponent(content)));
+        window.AndroidBridge.saveBase64File(filename, b64, mime);
+        showToast('Disimpan ke Download: ' + filename);
+        return;
+      }
+      const blob = new Blob([content], { type: mime });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+    }
+
+    function exportCSVStudents() {
+      const rows = [['No','NISN','NIS','Nama','JK','DP','Penerima DP','Angsuran 1','Penerima A1','Angsuran 2','Penerima A2','Angsuran 3','Penerima A3','Jumlah','Sisa','Status']];
+      students.forEach(s => {
+        const tot = getStudentTotal(s);
+        const sisa = Math.max(0, TARGET_PER_SISWA - tot);
+        rows.push([s.no, s.nisn, s.nis, `"${s.nama}"`, s.jk, s.dp, `"${s.dpPenerima||''}"`, s.angsuran1, `"${s.angsuran1Penerima||''}"`, s.angsuran2, `"${s.angsuran2Penerima||''}"`, s.angsuran3, `"${s.angsuran3Penerima||''}"`, tot, sisa, sisa===0?'Lunas':'Belum Lunas']);
+      });
+      downloadTextFile('Data_Pembayaran_Kelas_9_6.csv', rows.map(r => r.join(',')).join('\n'), 'text/csv');
+    }
+
+    function exportCSVExpenses() {
+      const rows = [['Tanggal','Keterangan','Kategori','Nominal','Sumber Dana']];
+      expenses.forEach(e => rows.push([e.date, `"${e.desc}"`, `"${e.category}"`, e.amount, `"${e.holder}"`]));
+      downloadTextFile('Data_Pengeluaran_Kelas_9_6.csv', rows.map(r => r.join(',')).join('\n'), 'text/csv');
+    }
+
+    function exportExcel() {
+      if (typeof XLSX === 'undefined') {
+        showToast('Library Excel butuh koneksi internet');
+        return;
+      }
+      const wb = XLSX.utils.book_new();
+      const sData = students.map(s => {
+        const tot = getStudentTotal(s);
+        const sisa = Math.max(0, TARGET_PER_SISWA - tot);
+        return {
+          No: s.no, NISN: s.nisn, NIS: s.nis, Nama: s.nama, JK: s.jk,
+          DP: s.dp, 'Penerima DP': s.dpPenerima||'',
+          'Angsuran 1': s.angsuran1, 'Penerima A1': s.angsuran1Penerima||'',
+          'Angsuran 2': s.angsuran2, 'Penerima A2': s.angsuran2Penerima||'',
+          'Angsuran 3': s.angsuran3, 'Penerima A3': s.angsuran3Penerima||'',
+          Jumlah: tot, Sisa: sisa, Status: sisa===0?'Lunas':'Belum Lunas'
+        };
+      });
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sData), 'Data Pembayaran');
+      const eData = expenses.map(e => ({ Tanggal: e.date, Keterangan: e.desc, Kategori: e.category, Nominal: e.amount, 'Sumber Dana': e.holder }));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(eData), 'Data Pengeluaran');
+      const rData = getHoldersSummary().map(h => ({ Penerima: h.name, 'Total Masuk': h.masuk, 'Total Keluar': h.keluar, 'Sisa Saldo': h.masuk - h.keluar }));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rData), 'Rekap Per Penerima');
+
+      if (window.AndroidBridge && window.AndroidBridge.saveBase64File) {
+        const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'base64' });
+        window.AndroidBridge.saveBase64File('Rekap_Pembayaran_Kelas_9_6.xlsx', wbout, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        showToast('Excel disimpan ke folder Download');
+      } else {
+        XLSX.writeFile(wb, 'Rekap_Pembayaran_Kelas_9_6.xlsx');
+      }
+    }
+
+    function backupJSON() {
+      const payload = JSON.stringify({ students, expenses, exportedAt: new Date().toISOString() }, null, 2);
+      downloadTextFile('Backup_Pembayaran_Kelas_9_6.json', payload, 'application/json');
+    }
+
+    function restoreJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (Array.isArray(data.students)) students = data.students;
+          if (Array.isArray(data.expenses)) expenses = data.expenses;
+          saveData();
+          renderAll();
+          showToast('Backup berhasil dipulihkan');
+        } catch {
+          showToast('File JSON tidak valid');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function confirmReset() {
+      if (confirm('Reset semua data kembali ke data awal 34 siswa?')) {
+        students = JSON.parse(JSON.stringify(INITIAL_STUDENTS));
+        expenses = [];
+        saveData();
+        renderAll();
+        showToast('Data dikembalikan ke awal');
+      }
+    }
+
+    loadData();
+    resetExpenseForm();
+    renderAll();
+  </script>
+</body>
+</html>
